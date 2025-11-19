@@ -1,0 +1,753 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Career Portal — ระบบใช้งานจริง (HTML Demo)</title>
+<style>
+:root{--bg:#f6f8fb;--card:#fff;--muted:#6b7280;--primary:#0b5cff;--success:#16a34a;--danger:#ef4444}
+body{font-family:Inter,system-ui,Arial,Helvetica,sans-serif;background:var(--bg);margin:0;color:#0f172a}
+.wrap{max-width:1100px;margin:20px auto;padding:18px}
+.header{display:flex;gap:12px;align-items:center;justify-content:space-between}
+.title{font-size:20px;font-weight:600}
+.small{font-size:13px;color:var(--muted)}
+.card{background:var(--card);border-radius:12px;box-shadow:0 6px 20px rgba(12,20,40,0.06);padding:16px;margin-top:14px}
+.grid{display:grid;grid-template-columns:1fr 340px;gap:14px}
+.form-row{display:flex;gap:8px;margin-bottom:10px}
+input,select,textarea{width:100%;padding:8px;border:1px solid #e6e9ef;border-radius:8px}
+button{padding:8px 12px;border-radius:8px;border:0;background:var(--primary);color:white;cursor:pointer}
+button.ghost{background:transparent;color:var(--primary);border:1px solid rgba(11,92,255,0.12)}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.nav-btn{padding:8px 10px;border-radius:8px;background:transparent;border:1px solid transparent;color:var(--primary);cursor:pointer}
+.nav-btn.active{background:#eef2ff;border-color:rgba(11,92,255,0.08)}
+.workshop{border:1px solid #eef2ff;padding:12px;border-radius:10px;margin-bottom:10px;background:linear-gradient(180deg,#fff,#fbfdff)}
+.table{width:100%;border-collapse:collapse}
+.table th,.table td{border:1px solid #e6e9ef;padding:8px;text-align:left}
+.pill{background:#eef2ff;padding:6px 10px;border-radius:999px;font-size:13px;color:var(--primary)}
+.muted{color:var(--muted)}
+.hidden{display:none}
+.footer{margin-top:18px;font-size:13px;color:var(--muted);text-align:center}
+.alert{padding:10px;border-radius:8px;margin-bottom:10px}
+.alert.info{background:#eaf0ff;color:#08307a}
+.alert.success{background:#e9f8ef;color:#145c2f}
+.alert.warn{background:#fff4e5;color:#7a4a00}
+@media(max-width:900px){.grid{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <div>
+      <div class="title">Job ECT</div>
+    </div>
+    <div id="sessionBox" class="small"></div>
+  </div>
+
+  <div class="grid">
+    <div class="card" id="mainArea">
+      <!-- dynamic content -->
+    </div>
+
+    <div class="card">
+      <div id="authBox">
+        <h3 id="authTitle">ล็อกอิน / ลงทะเบียน</h3>
+        <div id="authForm">
+          <div class="form-row"><input id="inputEmail" placeholder="อีเมล (ex: student@uni.edu)"></div>
+          <div class="form-row"><input id="inputPW" type="password" placeholder="รหัสผ่าน"></div>
+          <div class="form-row">
+            <select id="selectRole">
+              <option value="student">นักศึกษา</option>
+              <option value="company">บริษัท</option>
+              <option value="admin">Admin</option>
+            </select>
+            <button id="btnRegister">ลงทะเบียน</button>
+          </div>
+          <div class="form-row">
+            <button id="btnLogin">ล็อกอิน</button>
+            <button id="btnGuest" class="ghost">เข้าสู่ระบบทดลอง (Guest)</button>
+          </div>
+          <div class="small muted">หมายเหตุ: ระบบนี้เป็น demo บันทึกข้อมูลในเบราว์เซอร์เท่านั้น</div>
+        </div>
+
+        <div id="sessionInfo" class="hidden">
+          <div class="small">เข้าสู่ระบบโดย <b id="whoRole"></b></div>
+          <div style="margin-top:8px" class="actions">
+            <button id="btnHome" class="nav-btn">หน้าหลัก</button>
+            <button id="btnProfile" class="nav-btn">โปรไฟล์</button>
+            <button id="btnHistory" class="nav-btn">ประวัติ</button>
+            <button id="btnLogout" class="nav-btn">ออกจากระบบ</button>
+          </div>
+        </div>
+      </div>
+
+      <hr style="margin:12px 0">
+
+      <div id="quickHelp">
+        <h4>เมนูด่วน</h4>
+        <nav class="nav">
+          <button class="nav-btn" id="navWorkshops">Workshops</button>
+          <button class="nav-btn" id="navCreate">สร้าง Workshop</button>
+          <button class="nav-btn" id="navApplicants">รายชื่อผู้สมัคร</button>
+          <button class="nav-btn" id="navPortfolio">แฟ้มสะสมผลงาน</button>
+          <button class="nav-btn" id="navAdmin">Admin Panel</button>
+        </nav>
+        <div style="margin-top:10px" class="small muted">เมนูกดได้เสมอ แต่จะตรวจสิทธิ์ก่อนทำงาน</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="statsArea" class="card small"></div>
+
+</div>
+
+<script>
+/* -----------------------
+  Simple client-side DB in localStorage
+  key: cp_demo_db_html_v1
+-------------------------*/
+const DBKEY = 'cp_demo_db_html_v1';
+
+function dbLoad(){
+  const raw = localStorage.getItem(DBKEY);
+  if(!raw){
+    const seed = {
+      users: [], // {id,email,password,role,approved (company)}
+      students: [], // {id,userId,firstName,lastName,studentCode,faculty,major,phone,portfolio: [{name,data}]}
+      companies: [], // {id,userId,companyName,contactPerson,phone}
+      workshops: [], // {id,companyId,title,description,startDate,endDate,capacity,status,applicants:[studentId,...]}
+      applications: [] // {id,workshopId,studentId,status,score,appliedAt}
+    };
+    localStorage.setItem(DBKEY, JSON.stringify(seed));
+    return seed;
+  }
+  try { return JSON.parse(raw); } catch(e){ localStorage.removeItem(DBKEY); return dbLoad(); }
+}
+function dbSave(db){ localStorage.setItem(DBKEY, JSON.stringify(db)); }
+let db = dbLoad();
+
+/* id generator */
+function newid(coll){ return (coll && coll.length)? Math.max(...coll.map(x=>x.id))+1 : 1; }
+
+/* session */
+let session = JSON.parse(localStorage.getItem('cp_demo_session') || 'null');
+
+/* UI elements */
+const mainArea = document.getElementById('mainArea');
+const statsArea = document.getElementById('statsArea');
+const sessionBox = document.getElementById('sessionBox');
+
+const inputEmail = document.getElementById('inputEmail');
+const inputPW = document.getElementById('inputPW');
+const selectRole = document.getElementById('selectRole');
+const btnRegister = document.getElementById('btnRegister');
+const btnLogin = document.getElementById('btnLogin');
+const btnGuest = document.getElementById('btnGuest');
+const authForm = document.getElementById('authForm');
+const sessionInfo = document.getElementById('sessionInfo');
+const whoRole = document.getElementById('whoRole');
+const btnLogout = document.getElementById('btnLogout');
+const btnProfile = document.getElementById('btnProfile');
+const btnHome = document.getElementById('btnHome');
+const btnHistory = document.getElementById('btnHistory');
+
+/* navs */
+document.getElementById('navWorkshops').onclick = ()=>renderWorkshops();
+document.getElementById('navCreate').onclick = ()=>renderCreateWorkshop();
+document.getElementById('navApplicants').onclick = ()=>renderApplicants();
+document.getElementById('navPortfolio').onclick = ()=>renderPortfolio();
+document.getElementById('navAdmin').onclick = ()=>renderAdminPanel();
+
+/* helpers: find functions */
+function findUserByEmail(email){ return db.users.find(u=>u.email===email); }
+function currentUser(){ return session ? db.users.find(u=>u.id===session.userId) : null; }
+function currentStudent(){ const u=currentUser(); return u && u.role==='student' ? db.students.find(s=>s.userId===u.id) : null; }
+function currentCompany(){ const u=currentUser(); return u && u.role==='company' ? db.companies.find(c=>c.userId===u.id) : null; }
+
+/* ======= Auth handlers ======= */
+btnRegister.onclick = ()=>{
+  const email = inputEmail.value.trim();
+  const pw = inputPW.value.trim();
+  const role = selectRole.value;
+  if(!email || !pw) return alert('กรอกอีเมลและรหัสผ่าน');
+  if(db.users.find(u=>u.email===email)) return alert('อีเมลนี้มีแล้ว');
+  const uid = newid(db.users);
+  const user = {id:uid,email,password:pw,role,approved: role==='company' ? false : true};
+  db.users.push(user);
+  if(role==='student'){
+    const sid = newid(db.students);
+    db.students.push({id:sid,userId:uid,firstName:'',lastName:'',studentCode:'',faculty:'',major:'',phone:'',portfolio:[]});
+    user.profileId = sid;
+    dbSave(db);
+    alert('สมัครนักศึกษาเรียบร้อย (ข้อมูลโปรไฟล์ยังว่าง)'); renderApp();
+  } else if(role==='company'){
+    const cid = newid(db.companies);
+    db.companies.push({id:cid,userId:uid,companyName:'',contactPerson:'',phone:'',portfolio:[]});
+    user.profileId = cid;
+    dbSave(db);
+    alert('สมัครบริษัทเรียบร้อย รอแอดมินอนุมัติ (หลังกรอกโปรไฟล์กดบันทึกเพื่อรออนุมัติ)');
+    renderApp();
+  } else {
+    dbSave(db);
+    alert('Admin สร้างบัญชีเรียบร้อย');
+    renderApp();
+  }
+};
+
+btnLogin.onclick = ()=>{
+  const email = inputEmail.value.trim();
+  const pw = inputPW.value.trim();
+  const user = db.users.find(u=>u.email===email && u.password===pw);
+  if(!user) return alert('อีเมลหรือรหัสผ่านไม่ถูกต้อง');
+  session = {userId:user.id, role:user.role};
+  localStorage.setItem('cp_demo_session', JSON.stringify(session));
+  renderApp();
+};
+
+btnGuest.onclick = ()=>{
+  // seed sample if empty
+  if(db.users.length===0){
+    const adminId = newid(db.users);
+    db.users.push({id:adminId,email:'admin@demo',password:'admin',role:'admin',approved:true});
+    const cu = newid(db.users);
+    db.users.push({id:cu,email:'company@demo',password:'company',role:'company',approved:true});
+    const cid = newid(db.companies);
+    db.companies.push({id:cid,userId:cu,companyName:'Acme Co.',contactPerson:'Somchai',phone:'0812345678',portfolio:[]});
+    db.users.find(u=>u.id===cu).profileId = cid;
+    const su = newid(db.users);
+    db.users.push({id:su,email:'student@demo',password:'student',role:'student',approved:true});
+    const sid = newid(db.students);
+    db.students.push({id:sid,userId:su,firstName:'Naru',lastName:'Student',studentCode:'S00001',faculty:'วิทยาการคอมพิวเตอร์',major:'CS',phone:'0890000000',portfolio:[]});
+    db.users.find(u=>u.id===su).profileId = sid;
+    // sample workshops
+    const wid = newid(db.workshops);
+    db.workshops.push({id:wid,companyId:cid,title:'Photo Shooting Basics',description:'เรียนรู้การถ่ายรูปพื้นฐาน',startDate:'2026-01-12',endDate:'2026-01-12',capacity:10,status:'approved',applicants:[]});
+    dbSave(db);
+  }
+  const studUser = db.users.find(u=>u.role==='student');
+  session = {userId: studUser.id, role:'student'};
+  localStorage.setItem('cp_demo_session', JSON.stringify(session));
+  renderApp();
+};
+
+btnLogout.onclick = ()=>{
+  session = null;
+  localStorage.removeItem('cp_demo_session');
+  renderApp();
+};
+
+/* quick profile/history buttons */
+btnProfile.onclick = ()=>{ if(!session) return alert('ล็อกอินก่อน'); renderProfile(); };
+btnHome.onclick = ()=>{ if(!session) return alert('ล็อกอินก่อน'); renderHome(); };
+btnHistory.onclick = ()=>{ if(!session) return alert('ล็อกอินก่อน'); renderHistory(); };
+
+/* ========== rendering functions ========== */
+
+function renderApp(){
+  db = dbLoad();
+  updateStats();
+  if(!session){
+    authForm.classList.remove('hidden');
+    sessionInfo.classList.add('hidden');
+    whoRole.innerText = '';
+    mainArea.innerHTML = `
+      <h3>ยินดีต้อนรับ</h3>
+      <div class="alert info">กรุณาลงทะเบียนหรือล็อกอิน (หรือใช้ Guest เพื่อทดลองระบบ)</div>
+      <div class="card">
+        <h4>ตัวอย่าง Workshop โปรโมท</h4>
+        <p>Workshop: Photo Shooting Basics — 12 ม.ค. 2026 — 09:00 - 12:00</p>
+        <p>Workshop: UX/UI Design for Beginners — 9 ก.พ. 2026 — 08:30 - 12:30</p>
+        <p class="small muted">ล็อกอินแล้วคุณจะเห็นเมนูเพิ่มเติมที่เกี่ยวกับสิทธิ์ของแต่ละบทบาท</p>
+      </div>
+    `;
+  } else {
+    authForm.classList.add('hidden');
+    sessionInfo.classList.remove('hidden');
+    const u = currentUser();
+    whoRole.innerText = `${u.role} — ${u.email}`;
+    renderHomeForRole(u.role);
+  }
+  renderSessionBox();
+}
+
+function renderSessionBox(){
+  if(session){
+    const u = currentUser();
+    sessionBox.innerHTML = `Logged in: <b>${u.email}</b> (${u.role})`;
+  } else {
+    sessionBox.innerHTML = `<i>ยังไม่ล็อกอิน</i>`;
+  }
+}
+
+function renderHomeForRole(role){
+  if(role==='student') renderStudentDashboard();
+  else if(role==='company') renderCompanyDashboard();
+  else renderAdminPanel();
+}
+
+/* ---------- Stats ---------- */
+function updateStats(){
+  db = dbLoad();
+  statsArea.innerHTML = `
+    ผู้ใช้งาน: ${db.users.length} | นักศึกษา: ${db.students.length} | บริษัท: ${db.companies.length} | Workshops: ${db.workshops.length}
+  `;
+}
+
+/* ---------- Home ---------- */
+function renderHome(){
+  const u = currentUser();
+  if(!u) return alert('ล็อกอินก่อน');
+  if(u.role==='student') renderStudentDashboard();
+  else if(u.role==='company') renderCompanyDashboard();
+  else renderAdminPanel();
+}
+
+/* ---------- Student Dashboard ---------- */
+function renderStudentDashboard(){
+  const student = currentStudent();
+  if(!student) return mainArea.innerHTML = '<div class="alert warn">ข้อมูลนักศึกษาไม่พบ — กดโปรไฟล์เพื่อกรอกข้อมูล</div>';
+  let html = `<h3>Student Dashboard — ${student.firstName || ''} ${student.lastName || ''}</h3><hr/>`;
+  html += `<h4>Workshops ที่เปิดรับ</h4>`;
+  if(db.workshops.length===0) html += '<div class="small muted">ยังไม่มี Workshop</div>';
+  db.workshops.forEach(w=>{
+    const taken = w.applicants? w.applicants.length:0;
+    html += `<div class="workshop">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div><strong>${w.title}</strong><div class="small muted">${w.startDate} • ${w.description}</div></div>
+        <div><span class="pill">รับ ${w.capacity}</span></div>
+      </div>
+      <div class="small">สมัครแล้ว: ${taken} | เหลือ: ${w.capacity - taken}</div>
+      <div style="margin-top:8px">
+        <button onclick="onApplyClick(${w.id})">สมัคร Workshop</button>
+      </div>
+    </div>`;
+  });
+  mainArea.innerHTML = html;
+}
+
+/* when student clicks apply but may not be logged in */
+function onApplyClick(wid){
+  if(!session){ alert('กรุณาล็อกอินก่อน — จะพาไปหน้าเข้าสู่ระบบ'); return; }
+  const u = currentUser();
+  if(u.role!=='student'){ alert('เฉพาะนักศึกษาเท่านั้น'); return; }
+  const st = currentStudent();
+  const w = db.workshops.find(x=>x.id===wid);
+  if(!w) return alert('ไม่พบ workshop');
+  if(w.status !== 'approved') return alert('Workshop ยังไม่อนุมัติ');
+  const taken = (w.applicants||[]).length;
+  if(taken >= w.capacity) return alert('จำนวนที่รับเต็มแล้ว');
+  if((w.applicants||[]).includes(st.id)) return alert('สมัครแล้ว');
+  // create application
+  const aid = newid(db.applications);
+  db.applications.push({id:aid,workshopId:wid,studentId:st.id,status:'applied',score:null,appliedAt:new Date().toISOString()});
+  // add to workshop applicants array for quick counts
+  w.applicants.push(st.id);
+  dbSave(db);
+  alert('สมัครเรียบร้อยแล้ว (ระบบจะส่งแจ้งเตือนไปยังอีเมลของนักศึกษาเมื่อบริษัทยืนยัน/ให้คะแนน)'); 
+  renderStudentDashboard();
+}
+
+/* ---------- Company Dashboard ---------- */
+function renderCompanyDashboard(){
+  const u = currentUser();
+  if(!u) return alert('ล็อกอินก่อน');
+  if(u.role!=='company') return alert('เมนูนี้เฉพาะบริษัท');
+  const comp = currentCompany();
+  if(!comp.companyName){ // require profile
+    mainArea.innerHTML = `<h3>Dashboard บริษัท</h3><div class="alert warn">กรุณากรอกข้อมูลโปรไฟล์ก่อนสร้าง Workshop</div><div class="actions"><button onclick="renderProfile()">ไปที่โปรไฟล์</button></div>`;
+    return;
+  }
+  if(!u.approved){
+    mainArea.innerHTML = `<h3>Dashboard บริษัท — ${comp.companyName}</h3><div class="alert warn">บัญชียังไม่ได้รับการอนุมัติจากแอดมิน</div><div class="small muted">เมื่อแอดมินอนุมัติ คุณจะสามารถสร้าง workshop ได้</div>`;
+    return;
+  }
+  let html = `<h3>Dashboard บริษัท — ${comp.companyName}</h3><hr/>`;
+  html += `<div class="actions"><button onclick="renderCreateWorkshop()">สร้าง Workshop</button><button onclick="renderApplicants()">ดูผู้สมัคร</button></div><hr/>`;
+  // list company's workshops
+  const ws = db.workshops.filter(w=>w.companyId===comp.id);
+  if(ws.length===0) html += '<div class="small muted">ยังไม่มี Workshop ของบริษัทนี้</div>';
+  ws.forEach(w=>{
+    const taken = w.applicants? w.applicants.length:0;
+    html += `<div class="workshop">
+      <div style="display:flex;justify-content:space-between"><div><b>${w.title}</b><div class="small muted">${w.startDate} • ${w.description}</div></div><div><span class="pill">${w.status}</span></div></div>
+      <div class="small">รับ: ${w.capacity} | สมัครแล้ว: ${taken}</div>
+      <div style="margin-top:8px" class="actions"><button onclick="editWorkshop(${w.id})" class="ghost">แก้ไข</button></div>
+    </div>`;
+  });
+  mainArea.innerHTML = html;
+}
+
+/* create workshop form (company only & approved) */
+function renderCreateWorkshop(editId=null){
+  if(!session) return alert('ล็อกอินก่อน');
+  const u = currentUser();
+  if(u.role!=='company') return alert('เฉพาะบริษัท');
+  if(!u.approved) return alert('บัญชีบริษัทยังไม่อนุมัติจากแอดมิน');
+  const comp = currentCompany();
+  let w = {title:'',description:'',startDate:'',endDate:'',capacity:1};
+  if(editId) w = db.workshops.find(x=>x.id===editId) || w;
+  mainArea.innerHTML = `
+    <h3>${editId? 'แก้ไข' : 'สร้าง'} Workshop</h3>
+    <div class="form-row"><input id="wsTitle" placeholder="ชื่อ Workshop" value="${escapeHtml(w.title)}"></div>
+    <div class="form-row"><input id="wsStart" type="date" value="${w.startDate || ''}"> <input id="wsEnd" type="date" value="${w.endDate || ''}"></div>
+    <div class="form-row"><input id="wsCapacity" type="number" min="1" value="${w.capacity}"></div>
+    <div class="form-row"><textarea id="wsDesc" placeholder="คำอธิบาย">${escapeHtml(w.description)}</textarea></div>
+    <div class="actions"><button id="btnSaveWS">${editId? 'บันทึก' : 'สร้าง'}</button> <button class="ghost" onclick="renderCompanyDashboard()">กลับ</button></div>
+  `;
+  document.getElementById('btnSaveWS').onclick = ()=>{
+    const title = document.getElementById('wsTitle').value.trim();
+    const start = document.getElementById('wsStart').value;
+    const end = document.getElementById('wsEnd').value;
+    const cap = parseInt(document.getElementById('wsCapacity').value)||0;
+    const desc = document.getElementById('wsDesc').value.trim();
+    if(!title || !start || !end || cap<=0) return alert('กรอกข้อมูลให้ครบ');
+    if(editId){
+      const obj = db.workshops.find(x=>x.id===editId);
+      obj.title=title; obj.startDate=start; obj.endDate=end; obj.capacity=cap; obj.description=desc;
+      dbSave(db); alert('บันทึกเรียบร้อย'); renderCompanyDashboard();
+    } else {
+      const wid = newid(db.workshops);
+      db.workshops.push({id:wid,companyId:comp.id,title,description:desc,startDate:start,endDate:end,capacity:cap,status:'pending',applicants:[]});
+      dbSave(db); alert('สร้างเรียบร้อย รอการอนุมัติจากแอดมิน'); renderCompanyDashboard();
+    }
+  };
+}
+
+/* edit workshop helper */
+function editWorkshop(id){
+  renderCreateWorkshop(id);
+}
+
+/* ---------- Applicants (company) ---------- */
+function renderApplicants(){
+  if(!session) return alert('ล็อกอินก่อน');
+  const u = currentUser();
+  if(u.role!=='company') return alert('เมนูนี้เฉพาะบริษัท');
+  const comp = currentCompany();
+  // collect applications for company's workshops
+  const wsIds = db.workshops.filter(w=>w.companyId===comp.id).map(w=>w.id);
+  const apps = db.applications.filter(a=>wsIds.includes(a.workshopId));
+  let html = `<h3>รายชื่อผู้สมัคร — ${comp.companyName}</h3><hr/>`;
+  if(apps.length===0) html += '<div class="small muted">ยังไม่มีผู้สมัคร</div>';
+  else {
+    html += `<table class="table"><thead><tr><th>อีเมล</th><th>Workshop</th><th>วันที่สมัคร</th><th>สถานะ</th><th>คะแนน</th><th>การกระทำ</th></tr></thead><tbody>`;
+    apps.forEach(a=>{
+      const student = db.students.find(s=>s.id===a.studentId) || {};
+      const user = db.users.find(u=>u.id===student.userId) || {};
+      const w = db.workshops.find(x=>x.id===a.workshopId) || {};
+      html += `<tr>
+        <td>${user.email || '-'}</td>
+        <td>${w.title || '-'}</td>
+        <td>${new Date(a.appliedAt).toLocaleString()}</td>
+        <td>${a.status}</td>
+        <td>${a.score==null? '-' : a.score}</td>
+        <td>
+          <button onclick="viewStudentDetail(${student.id})">รายละเอียด</button>
+          <button onclick="openSetStatus(${a.id})" class="ghost">ตั้งสถานะ</button>
+          <button onclick="openSetScore(${a.id})" class="ghost">ให้คะแนน</button>
+        </td>
+      </tr>`;
+    });
+    html += `</tbody></table>`;
+  }
+  mainArea.innerHTML = html;
+}
+
+/* view student detail (company) */
+function viewStudentDetail(sid){
+  const s = db.students.find(x=>x.id===sid);
+  if(!s) return alert('ไม่พบข้อมูลนักศึกษา');
+  const user = db.users.find(u=>u.id===s.userId);
+  let html = `<h3>รายละเอียดนักศึกษา</h3><hr/>
+    <p><b>ชื่อ:</b> ${s.firstName}</p><p><b>นามสกุล:</b> ${s.lastName}</p>
+    <p><b>รหัส:</b> ${s.studentCode}</p><p><b>อีเมล:</b> ${user.email}</p>
+    <p><b>เบอร์:</b> ${s.phone}</p><p><b>คณะ:</b> ${s.faculty}</p>
+    <p><b>สาขา:</b> ${s.major}</p>
+    <h4>แฟ้มสะสมผลงาน</h4>`;
+  if(s.portfolio && s.portfolio.length>0){
+    s.portfolio.forEach((f,i)=>{
+      html += `<p>แฟ้ม ${i+1}:<a href="${f.data}" download="${f.name}">ดาวน์โหลด</a></p>`;
+    });
+  } else html += '<div class="small muted">ยังไม่มีแฟ้ม</div>';
+  html += `<div class="actions"><button onclick="renderApplicants()" class="ghost">กลับ</button></div>`;
+  mainArea.innerHTML = html;
+}
+
+/* open status modal (simple prompt) */
+function openSetStatus(aid){
+  const a = db.applications.find(x=>x.id===aid);
+  if(!a) return alert('ไม่พบข้อมูล');
+  const choices = ['attended','absent','sick'];
+  let choice = prompt('ตั้งค่าสถานะ (พิมพ์: attended / absent / sick) :', a.status || 'attended');
+  if(choice===null) return;
+  choice = choice.trim();
+  if(!choices.includes(choice)) return alert('สถานะไม่ถูกต้อง');
+  a.status = choice;
+  if(choice==='absent' || choice==='sick') a.score = 0;
+  dbSave(db);
+  alert('ตั้งค่าสถานะเรียบร้อย (ระบบจะแจ้งนักศึกษา)');
+  // simulated email notify student
+  const stud = db.students.find(s=>s.id===a.studentId);
+  const u = db.users.find(u=>u.id===stud.userId);
+  if(u) alert(`(แจ้งเตือน) ส่งอีเมลไปยัง ${u.email} : สถานะของคุณถูกตั้งเป็น "${choice}"`);
+  renderApplicants();
+}
+
+/* open score modal (company) */
+function openSetScore(aid){
+  const a = db.applications.find(x=>x.id===aid);
+  if(!a) return alert('ไม่พบข้อมูล');
+  if(a.status !== 'attended') {
+    const confirmSet = confirm('สถานะตอนนี้ไม่ใช่ attended — ต้องการตั้งสถานะเป็น attended และให้คะแนนหรือไม่?');
+    if(!confirmSet) return;
+    a.status = 'attended';
+  }
+  const s = prompt('กรอกคะแนนเป็นตัวเลข (0-100):', a.score==null? '': a.score);
+  if(s===null) return;
+  const num = parseInt(s);
+  if(isNaN(num) || num<0) return alert('คะแนนไม่ถูกต้อง');
+  a.score = num;
+  dbSave(db);
+  alert('บันทึกคะแนนเรียบร้อย (ระบบจะแจ้งนักศึกษา)');
+  const stud = db.students.find(st=>st.id===a.studentId);
+  const u = db.users.find(u=>u.id===stud.userId);
+  if(u) alert(`(แจ้งเตือน) ส่งอีเมลไปยัง ${u.email} : คุณได้รับคะแนน ${a.score} สำหรับ Workshop ID ${a.workshopId}`);
+  renderApplicants();
+}
+
+/* ---------- Portfolio (public) ---------- */
+function renderPortfolio(){
+  let html = `<h3>แฟ้มสะสมผลงาน (ทั้งหมด)</h3><hr/>`;
+  if(db.students.length===0) html += '<div class="small muted">ยังไม่มีนักศึกษา</div>';
+  else {
+    html += `<table class="table"><thead><tr><th>ลำดับ</th><th>ชื่อ-นามสกุล</th><th>แฟ้มสะสมผลงาน</th><th>รายละเอียด</th></tr></thead><tbody>`;
+    db.students.forEach((s,i)=>{
+      const files = s.portfolio && s.portfolio.length>0 ? `${s.portfolio.length} ไฟล์` : 'ยังไม่มีแฟ้ม';
+      html += `<tr><td>${i+1}</td><td>${s.firstName} ${s.lastName}</td><td>${files}</td><td><button onclick="showPortfolioDetail(${s.id})">รายละเอียด</button></td></tr>`;
+    });
+    html += `</tbody></table>`;
+  }
+  mainArea.innerHTML = html;
+}
+function showPortfolioDetail(sid){
+  const s = db.students.find(x=>x.id===sid);
+  if(!s) return alert('ไม่พบ');
+  let html = `<h3>แฟ้มของ ${s.firstName} ${s.lastName}</h3><hr/>`;
+  if(s.portfolio && s.portfolio.length>0){
+    s.portfolio.forEach((f,i)=>{
+      html += `<p><b>แฟ้ม ${i+1}:<a href="${f.data}" download="${f.name}">ดาวน์โหลด</a></p>`;
+    });
+  } else html += '<div class="small muted">ยังไม่มีแฟ้ม</div>';
+  html += `<div class="actions"><button onclick="renderPortfolio()" class="ghost">กลับ</button></div>`;
+  mainArea.innerHTML = html;
+}
+
+/* ---------- Profile ---------- */
+function renderProfile(){
+  if(!session) return alert('ล็อกอินก่อน');
+  const u = currentUser();
+  if(u.role==='student'){
+    const s = currentStudent();
+    // show profile edit form (fields empty by default)
+    mainArea.innerHTML = `
+      <h3>โปรไฟล์นักศึกษา</h3><hr/>
+      <div class="form-row"><input id="pfFirst" placeholder="ชื่อ" value="${escapeHtml(s.firstName)}"></div>
+      <div class="form-row"><input id="pfLast" placeholder="นามสกุล" value="${escapeHtml(s.lastName)}"></div>
+      <div class="form-row"><input id="pfCode" placeholder="รหัสนักศึกษา" value="${escapeHtml(s.studentCode)}"></div>
+      <div class="form-row"><input id="pfEmail" placeholder="อีเมล" value="${escapeHtml(s.universityEmail || db.users.find(u=>u.id===s.userId).email)}" readonly></div>
+      <div class="form-row"><input id="pfPhone" placeholder="เบอร์" value="${escapeHtml(s.phone)}"></div>
+      <div class="form-row"><input id="pfFaculty" placeholder="คณะ" value="${escapeHtml(s.faculty)}"></div>
+      <div class="form-row"><input id="pfMajor" placeholder="สาขา" value="${escapeHtml(s.major)}"></div>
+      <div class="form-row"><label>แฟ้มสะสมผลงาน (อัพโหลดหลายไฟล์)</label><input id="pfPortfolio" type="file" multiple></div>
+      <div class="actions"><button id="saveProfile">บันทึก</button> <button class="ghost" onclick="renderStudentDashboard()">กลับ</button></div>
+      <div class="small muted" style="margin-top:10px">หลังบันทึก จะเก็บไฟล์ไว้เป็น data URLs ใน localStorage (ทดลอง)</div>
+    `;
+    document.getElementById('saveProfile').onclick = ()=>{
+      s.firstName = document.getElementById('pfFirst').value.trim();
+      s.lastName = document.getElementById('pfLast').value.trim();
+      s.studentCode = document.getElementById('pfCode').value.trim();
+      s.phone = document.getElementById('pfPhone').value.trim();
+      s.faculty = document.getElementById('pfFaculty').value.trim();
+      s.major = document.getElementById('pfMajor').value.trim();
+      const files = document.getElementById('pfPortfolio').files;
+      if(files.length>0){
+        // reset portfolio
+        s.portfolio = [];
+        let loaded = 0;
+        Array.from(files).forEach(f=>{
+          const reader = new FileReader();
+          reader.onload = e=>{
+            s.portfolio.push({name:f.name, data:e.target.result});
+            loaded++;
+            if(loaded === files.length){
+              dbSave(db);
+              alert('บันทึกโปรไฟล์และแฟ้มเรียบร้อย');
+              renderProfile();
+            }
+          };
+          reader.readAsDataURL(f);
+        });
+      } else {
+        dbSave(db);
+        alert('บันทึกโปรไฟล์เรียบร้อย');
+        renderProfile();
+      }
+    };
+  } else if(u.role==='company'){
+    const c = currentCompany();
+    mainArea.innerHTML = `
+      <h3>โปรไฟล์บริษัท</h3><hr/>
+      <div class="form-row"><input id="pfCName" placeholder="ชื่อบริษัท" value="${escapeHtml(c.companyName)}"></div>
+      <div class="form-row"><input id="pfContact" placeholder="ผู้ติดต่อ" value="${escapeHtml(c.contactPerson)}"></div>
+      <div class="form-row"><input id="pfCPhone" placeholder="เบอร์" value="${escapeHtml(c.phone)}"></div>
+      <div class="actions"><button id="saveProfile">บันทึก</button> <button class="ghost" onclick="renderCompanyDashboard()">กลับ</button></div>
+      <div class="small muted" style="margin-top:10px">เมื่อบันทึก ข้อมูลจะถูกส่งให้อดมินตรวจสอบเพื่ออนุมัติ</div>
+    `;
+    document.getElementById('saveProfile').onclick = ()=>{
+      c.companyName = document.getElementById('pfCName').value.trim();
+      c.contactPerson = document.getElementById('pfContact').value.trim();
+      c.phone = document.getElementById('pfCPhone').value.trim();
+      // mark approved stays as-is; if not approved, keep false until admin approves
+      dbSave(db);
+      alert('บันทึกโปรไฟล์เรียบร้อย (หากยังไม่อนุมัติ รอ Admin อนุมัติ)');
+      renderProfile();
+    };
+  } else {
+    mainArea.innerHTML = `<div class="small muted">Admin ไม่มีโปรไฟล์</div>`;
+  }
+}
+
+/* ---------- History (student) ---------- */
+function renderHistory(){
+  if(!session) return alert('ล็อกอินก่อน');
+  const u = currentUser();
+  if(u.role!=='student') return alert('เฉพาะนักศึกษา');
+  const s = currentStudent();
+  // find applications by studentId
+  const apps = db.applications.filter(a=>a.studentId===s.id);
+  let html = `<h3>ประวัติการสมัครของ ${s.firstName} ${s.lastName}</h3><hr/>`;
+  if(apps.length===0) html += '<div class="small muted">ยังไม่มีประวัติการสมัคร</div>';
+  else {
+    html += `<table class="table"><thead><tr><th>#</th><th>Workshop</th><th>วันที่สมัคร</th><th>สถานะ</th><th>คะแนน</th></tr></thead><tbody>`;
+    apps.forEach((a,i)=>{
+      const w = db.workshops.find(x=>x.id===a.workshopId) || {};
+      let scoreDisplay = '-';
+      if(a.status==='absent' || a.status==='sick') scoreDisplay = 0;
+      else if(a.score!=null) scoreDisplay = a.score;
+      html += `<tr><td>${i+1}</td><td>${w.title || '-'}</td><td>${new Date(a.appliedAt).toLocaleString()}</td><td>${a.status}</td><td>${scoreDisplay}</td></tr>`;
+    });
+    html += `</tbody></table>`;
+  }
+  mainArea.innerHTML = html;
+}
+
+/* ---------- Admin Panel ---------- */
+function renderAdminPanel(){
+  if(!session) return alert('ล็อกอินก่อน');
+  const u = currentUser();
+  if(u.role!=='admin') return alert('เฉพาะ Admin');
+  let html = `<h3>Admin Panel</h3><hr/>`;
+  // companies
+  html += `<h4>บริษัท</h4><table class="table"><thead><tr><th>ลำดับ</th><th>อีเมล</th><th>ชื่อบริษัท</th><th>สถานะ</th><th>การกระทำ</th></tr></thead><tbody>`;
+  db.companies.forEach(c=>{
+    const user = db.users.find(u=>u.id===c.userId);
+    html += `<tr><td>${c.id}</td><td>${user.email}</td><td>${c.companyName || '-'}</td><td>${user.approved? 'อนุมัติ':'รออนุมัติ'}</td><td>${user.approved? '-': `<button onclick="approveCompany(${user.id})">อนุมัติ</button>`}</td></tr>`;
+  });
+  html += `</tbody></table>`;
+  // students
+  html += `<h4>นักศึกษา</h4><table class="table"><thead><tr><th>ลำดับ</th><th>ชื่อ</th><th>อีเมล</th><th>การแก้ไข</th></tr></thead><tbody>`;
+  db.students.forEach(s=>{
+    const user = db.users.find(u=>u.id===s.userId);
+    html += `<tr><td>${s.id}</td><td>${s.firstName} ${s.lastName}</td><td>${user.email}</td><td><button onclick="adminEditStudent(${s.id})">แก้ไข</button></td></tr>`;
+  });
+  html += `</tbody></table>`;
+  // workshops
+  html += `<h4>Workshops</h4><table class="table"><thead><tr><th>ลำดับ</th><th>หัวข้อ</th><th>บริษัท</th><th>สถานะ</th><th>การแก้ไข</th></tr></thead><tbody>`;
+  db.workshops.forEach(w=>{
+    const comp = db.companies.find(c=>c.id===w.companyId) || {};
+    html += `<tr><td>${w.id}</td><td>${w.title}</td><td>${comp.companyName || '-'}</td><td>${w.status}</td><td><button onclick="adminEditWorkshop(${w.id})">แก้ไข</button></td></tr>`;
+  });
+  html += `</tbody></table>`;
+  html += `<div style="margin-top:12px" class="actions"><button onclick="adminResetDb()" class="ghost">ล้างฐานข้อมูล (Admin เท่านั้น)</button></div>`;
+  mainArea.innerHTML = html;
+}
+
+function approveCompany(uid){
+  const u = db.users.find(x=>x.id===uid);
+  if(!u) return alert('ไม่พบผู้ใช้');
+  u.approved = true;
+  dbSave(db);
+  alert('อนุมัติบริษัทเรียบร้อย');
+  renderAdminPanel();
+}
+
+/* admin edit helpers (rudimentary - show form to edit student/workshop) */
+function adminEditStudent(sid){
+  const s = db.students.find(x=>x.id===sid);
+  if(!s) return alert('ไม่พบ');
+  mainArea.innerHTML = `
+    <h3>แก้ไขนักศึกษา</h3>
+    <div class="form-row"><input id="admFirst" value="${escapeHtml(s.firstName)}"></div>
+    <div class="form-row"><input id="admLast" value="${escapeHtml(s.lastName)}"></div>
+    <div class="form-row"><input id="admCode" value="${escapeHtml(s.studentCode)}"></div>
+    <div class="actions"><button id="admSave">บันทึก</button> <button class="ghost" onclick="renderAdminPanel()">กลับ</button></div>
+  `;
+  document.getElementById('admSave').onclick = ()=>{
+    s.firstName = document.getElementById('admFirst').value.trim();
+    s.lastName = document.getElementById('admLast').value.trim();
+    s.studentCode = document.getElementById('admCode').value.trim();
+    dbSave(db); alert('บันทึกแล้ว'); renderAdminPanel();
+  };
+}
+function adminEditWorkshop(wid){
+  const w = db.workshops.find(x=>x.id===wid);
+  if(!w) return alert('ไม่พบ');
+  mainArea.innerHTML = `
+    <h3>แก้ไข Workshop</h3>
+    <div class="form-row"><input id="admWTitle" value="${escapeHtml(w.title)}"></div>
+    <div class="form-row"><input id="admWStart" type="date" value="${w.startDate}"></div>
+    <div class="form-row"><input id="admWEnd" type="date" value="${w.endDate}"></div>
+    <div class="form-row"><input id="admWCap" type="number" min="1" value="${w.capacity}"></div>
+    <div class="form-row"><textarea id="admWDesc">${escapeHtml(w.description)}</textarea></div>
+    <div class="form-row">
+      <select id="admWStatus"><option ${w.status==='pending'?'selected':''} value="pending">pending</option><option ${w.status==='approved'?'selected':''} value="approved">approved</option><option ${w.status==='rejected'?'selected':''} value="rejected">rejected</option></select>
+    </div>
+    <div class="actions"><button id="admWSave">บันทึก</button> <button class="ghost" onclick="renderAdminPanel()">กลับ</button></div>
+  `;
+  document.getElementById('admWSave').onclick = ()=>{
+    w.title = document.getElementById('admWTitle').value.trim();
+    w.startDate = document.getElementById('admWStart').value;
+    w.endDate = document.getElementById('admWEnd').value;
+    w.capacity = parseInt(document.getElementById('admWCap').value)||1;
+    w.description = document.getElementById('admWDesc').value.trim();
+    w.status = document.getElementById('admWStatus').value;
+    dbSave(db);
+    alert('บันทึกแล้ว');
+    renderAdminPanel();
+  };
+}
+
+/* admin reset DB (dangerous) */
+function adminResetDb(){
+  if(!session) return alert('ล็อกอินก่อน');
+  const u = currentUser();
+  if(u.role!=='admin') return alert('เฉพาะ admin');
+  const ok = confirm('ต้องการล้างฐานข้อมูลทั้งหมดจริงหรือไม่? (จะไม่สามารถกู้คืนได้)');
+  if(!ok) return;
+  localStorage.removeItem(DBKEY);
+  localStorage.removeItem('cp_demo_db_html_v1');
+  db = dbLoad();
+  dbSave(db);
+  alert('ล้างข้อมูลเรียบร้อย');
+  renderApp();
+}
+
+/* ---------- Utilities ---------- */
+function escapeHtml(s){ if(!s) return ''; return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+/* initial render */
+renderApp();
+
+</script>
+</body>
+</html>
